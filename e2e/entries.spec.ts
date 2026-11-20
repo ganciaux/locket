@@ -560,10 +560,21 @@ test('autres images : ajoutées, réordonnées, une passe en couverture, affich�
 	await expect(page.locator('li.card').filter({ hasText: 'Seule' })).not.toHaveAttribute('data-stack');
 	await goIndex(page);
 	await expect(page.getByRole('listitem').filter({ hasText: 'Album' }).getByRole('img', { name: '2 images' })).toBeVisible();
+	// Filtre images : toutes → plusieurs → une → aucune → toutes.
+	const album = page.getByRole('link', { name: 'Album', exact: true });
+	const alone = page.getByRole('link', { name: 'Seule', exact: true });
+	await page.getByRole('button', { name: 'Images', exact: true }).click();
+	await expect(page.getByRole('button', { name: 'Plusieurs images' })).toHaveAttribute('aria-pressed', 'true');
+	await expect(album).toBeVisible();
+	await expect(alone).toHaveCount(0);
 	await page.getByRole('button', { name: 'Plusieurs images' }).click();
-	await expect(page.getByRole('link', { name: 'Album', exact: true })).toBeVisible();
-	await expect(page.getByRole('link', { name: 'Seule', exact: true })).toHaveCount(0);
-	await page.getByRole('button', { name: 'Effacer', exact: true }).click();
+	await expect(page.getByText('Aucune fiche ne correspond aux filtres.')).toBeVisible();
+	await page.getByRole('button', { name: 'Une image' }).click();
+	await expect(alone).toBeVisible();
+	await expect(album).toHaveCount(0);
+	await page.getByRole('button', { name: 'Sans image' }).click();
+	await expect(album).toBeVisible();
+	await expect(page.getByRole('button', { name: 'Images', exact: true })).toHaveAttribute('aria-pressed', 'false');
 	await expect(page.getByRole('link', { name: 'Seule', exact: true })).toBeVisible();
 
 	// Fiche agrandie : le même carrousel ; glisser sur les images ne change pas de fiche, glisser ailleurs si.

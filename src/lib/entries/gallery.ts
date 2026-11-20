@@ -8,6 +8,25 @@
 import type { Bytes } from '$lib/crypto/encoding';
 
 export const MAX_IMAGES = 6;
+
+/** Filtre de l'index par nombre d'images (couverture comprise) ; '' : toutes les fiches. */
+export type ImageFilter = '' | 'several' | 'one' | 'none';
+
+/** Ordre de la pastille de l'index, qui passe de l'un à l'autre, et son libellé. */
+export const IMAGE_FILTERS: { value: ImageFilter; label: string }[] = [
+	{ value: '', label: 'Images' },
+	{ value: 'several', label: 'Plusieurs images' },
+	{ value: 'one', label: 'Une image' },
+	{ value: 'none', label: 'Sans image' }
+];
+
+export function matchesImageFilter(entry: { imageType?: string; gallery?: string[] }, filter: ImageFilter): boolean {
+	const count = entry.imageType ? 1 + (entry.gallery?.length ?? 0) : 0;
+	if (filter === 'several') return count > 1;
+	if (filter === 'one') return count === 1;
+	if (filter === 'none') return count === 0;
+	return true;
+}
 export const MAX_GALLERY = MAX_IMAGES - 1;
 
 /** Identifiant du document de l'image n (1 à `MAX_GALLERY`) : un id Firestore n'a jamais de « _ ». */

@@ -264,6 +264,8 @@ Laissés de côté pour le moment (2026-11-05) : scans en ligne, lecture hors li
   leur ancien ordre (`withSliceRest`). Raccourcis Top 10 / 50 / 100 puis « tranche suivante », duels au plus affichés
   (`insertionDuels`). Duels : bouton « Voir les n images » sur une carte qui en a plusieurs, carrousel en fenêtre, d'où
   l'on peut aussi la préférer.
+- Index (2026-11-20) : pastille **Images** à quatre états (toutes → plusieurs → une → aucune, `IMAGE_FILTERS`,
+  `listView.indexImages`), à la place de « Plusieurs images » marche / arrêt ; « Il manque : image » reste.
 - Retour vers l'index ou le classement après un verrouillage (2026-11-10) : `onLock` efface les ids de `entryNav` mais
   garde le retour (page, libellé) pour la fiche ouverte et ses voisines ; flèches par nom jusqu'au retour à la liste.
   Les remises à zéro de `onLock` tournent hors suivi (`untrack`) : lire son propre état n'y boucle plus.

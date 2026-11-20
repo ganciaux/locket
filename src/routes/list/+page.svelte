@@ -28,6 +28,8 @@
 		groupByInitial,
 		groupTags,
 		hasAdvancedFilter,
+		IMAGE_FILTERS,
+		matchesImageFilter,
 		matchesSearch,
 		NO_TAG_FILTER,
 		missingFields,
@@ -84,7 +86,7 @@
 	// Pays présents dans la collection, avec leur nombre de fiches ; note proposée dès qu'une fiche en a une.
 	const countries = $derived(countryChoices(entries.activeItems ?? []));
 	const anyRated = $derived(visible.some((item) => item.rating));
-	const anyGallery = $derived(visible.some((item) => item.gallery?.length));
+	const anyImage = $derived(visible.some((item) => item.imageType));
 	// Tags, note et pays : mêmes filtres que la recherche (`entries.search`, cachées selon la préférence, par nom),
 	// à part des siens.
 	const results = $derived(
@@ -94,7 +96,7 @@
 				(item) =>
 					(!query.trim() || matchesSearch(item.name, query)) &&
 					incomplete(item) &&
-					(!listView.indexMultiImages || !!item.gallery?.length) &&
+					matchesImageFilter(item, listView.indexImages) &&
 					matchesValidatedFilter(item.validatedAt, listView.indexValidated)
 			)
 	);
@@ -107,7 +109,7 @@
 			!!listView.indexValidated ||
 			listView.indexRating !== 0 ||
 			listView.indexCountries.length > 0 ||
-			listView.indexMultiImages
+			!!listView.indexImages
 	);
 
 	// Tags et pays sont propres à chaque collection : leur filtre ne survit pas au changement.
@@ -122,7 +124,7 @@
 		listView.indexMissing = '';
 		listView.indexValidated = '';
 		listView.indexRating = 0;
-		listView.indexMultiImages = false;
+		listView.indexImages = '';
 	}
 
 	/** Miniature : aucune → petite → grande → aucune. */
@@ -131,6 +133,13 @@
 		prefs.indexThumb = INDEX_THUMBS[(at + 1) % INDEX_THUMBS.length].value;
 	}
 	const thumbLabel = $derived(INDEX_THUMBS.find((thumb) => thumb.value === prefs.indexThumb)?.label);
+
+	/** Images : toutes → plusieurs → une → aucune → toutes. */
+	function nextImageFilter() {
+		const at = IMAGE_FILTERS.findIndex((filter) => filter.value === listView.indexImages);
+		listView.indexImages = IMAGE_FILTERS[(at + 1) % IMAGE_FILTERS.length].value;
+	}
+	const imageLabel = $derived(IMAGE_FILTERS.find((filter) => filter.value === listView.indexImages)?.label);
 
 	// Sélection multiple : les actions et leur état vivent dans BulkToolbar, fermée en quittant.
 	let selecting = $state(false);
@@ -245,15 +254,17 @@
 					onchange={(next) => (listView.indexRating = Number(next[0] ?? 0))}
 				/>
 			{/if}
-			{#if anyGallery}
+			{#if anyImage}
+				<!-- Un appui passe au filtre suivant : pointillés = toutes les fiches, plein = filtre actif, nommé. -->
 				<button
 					type="button"
-					class="badge badge-lg cursor-pointer gap-1 badge-primary {listView.indexMultiImages ? '' : 'badge-outline border-dashed'}"
-					aria-pressed={listView.indexMultiImages}
-					title={listView.indexMultiImages ? 'Toutes les fiches' : "Seulement les fiches avec d'autres images que la couverture"}
-					onclick={() => (listView.indexMultiImages = !listView.indexMultiImages)}
+					class="badge badge-lg cursor-pointer gap-1 badge-primary {listView.indexImages ? '' : 'badge-outline border-dashed'}"
+					aria-pressed={!!listView.indexImages}
+					title="Filtrer par nombre d'images : toutes, plusieurs, une, aucune"
+					onclick={nextImageFilter}
 				>
-					<Icon name="images" class="size-3" /> Plusieurs images
+					<Icon name={listView.indexImages === 'several' || !listView.indexImages ? 'images' : 'image'} class="size-3" />
+					{imageLabel}
 				</button>
 			{/if}
 			{#if countries.length}

@@ -1,10 +1,20 @@
 import { describe, expect, it } from 'vitest';
-import { type GalleryItem, MAX_GALLERY, galleryImageId, gallerySlots, packThumbs, planGallery, unpackThumbs } from './gallery';
+import { type GalleryItem, MAX_GALLERY, galleryImageId, matchesImageFilter, gallerySlots, packThumbs, planGallery, unpackThumbs } from './gallery';
 
 const thumb = { type: 'image/jpeg', bytes: new Uint8Array([9]) };
 const item = (seed: number, slot?: number): GalleryItem => ({ type: 'image/webp', image: new Uint8Array([seed]), thumb, ...(slot && { slot }) });
 
 describe('autres images d’une fiche', () => {
+	it('filtre par nombre d’images, couverture comprise', () => {
+		const none = {};
+		const one = { imageType: 'image/webp' };
+		const several = { imageType: 'image/webp', gallery: ['image/png'] };
+		expect([none, one, several].filter((e) => matchesImageFilter(e, 'several'))).toEqual([several]);
+		expect([none, one, several].filter((e) => matchesImageFilter(e, 'one'))).toEqual([one]);
+		expect([none, one, several].filter((e) => matchesImageFilter(e, 'none'))).toEqual([none]);
+		expect([none, one, several].filter((e) => matchesImageFilter(e, ''))).toHaveLength(3);
+	});
+
 	it('rangées à côté de la couverture, cinq emplacements', () => {
 		expect(galleryImageId('abc', 2)).toBe('abc_2');
 		expect(gallerySlots()).toEqual([1, 2, 3, 4, 5]);

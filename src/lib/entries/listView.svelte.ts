@@ -4,7 +4,7 @@
  * recherche simple (catégories de tags « avancées » masquées).
  */
 import { onLock } from '$lib/auth/session.svelte';
-import { type CountryFilter, NO_TAG_FILTER, type RatingFilter, type SortOrder, type TagFilter, type ValidatedFilter } from './model';
+import { type CountryFilter, type ImageFilter, NO_TAG_FILTER, type RatingFilter, type SortOrder, type TagFilter, type ValidatedFilter } from './model';
 
 type ListView = {
 	query: string;
@@ -25,8 +25,8 @@ type ListView = {
 	/** Index : note et pays, à part de ceux de « Mes fiches ». */
 	indexRating: RatingFilter;
 	indexCountries: CountryFilter;
-	/** Index : seulement les fiches qui ont d'autres images que la couverture. */
-	indexMultiImages: boolean;
+	/** Index : par nombre d'images (plusieurs, une, aucune). */
+	indexImages: ImageFilter;
 };
 
 const defaults = (): ListView => ({
@@ -44,7 +44,7 @@ const defaults = (): ListView => ({
 	indexExtended: false,
 	indexRating: 0,
 	indexCountries: [],
-	indexMultiImages: false
+	indexImages: ''
 });
 
 export const listView = $state<ListView>(defaults());
