@@ -18,6 +18,7 @@
 	import PageSpinner from '$lib/components/PageSpinner.svelte';
 	import { rememberEntryNav, restoreEntryNavScroll } from '$lib/entries/entryNav.svelte';
 	import { listView } from '$lib/entries/listView.svelte';
+	import { progressive } from '$lib/progressive.svelte';
 	import {
 		type MissingField,
 		countryChoices,
@@ -161,7 +162,12 @@
 		toggleSelected(id);
 	}
 	// Sans les lettres de séparation : une seule section, sans titre.
-	const groups = $derived(prefs.indexInitials ? groupByInitial(results) : [{ initial: '', items: results }]);
+	// Filtres et affichage changés : les premières lignes tout de suite, la suite par tranches (page réactive).
+	const list = progressive(
+		() => results,
+		() => [$state.snapshot(listView), query, prefs.collectionId, prefs.showHidden, prefs.indexCards, OPTIONS.map((option) => prefs[option.key])]
+	);
+	const groups = $derived(prefs.indexInitials ? groupByInitial(list.items) : [{ initial: '', items: list.items }]);
 
 	// La fiche ouverte navigue dans l'index affiché, recherche comprise.
 	beforeNavigate(({ to }) => {
@@ -366,10 +372,11 @@
 		</p>
 	{/if}
 
+	{#key list.generation}
 	{#if prefs.indexCards}
 		<!-- Cartes compactes (ni tags ni liens) : un clic ouvre la fiche, ou la coche en sélection. -->
 		<ul class="grid {CARD_GRID[prefs.cardSize]}">
-			{#each results as entry (entry.id)}
+			{#each list.items as entry (entry.id)}
 				<EntryCard {entry} details={false} {selecting} selected={selected.includes(entry.id)} ontoggle={() => toggleSelected(entry.id)} />
 			{/each}
 		</ul>
@@ -483,6 +490,13 @@
 				</ul>
 			</section>
 		{/each}
+	{/if}
+	{/key}
+	{#if list.pending}
+		<!-- Rendu progressif : la suite de la liste arrive, la page n'est pas figée. -->
+		<p class="flex justify-center py-4" role="status">
+			<span class="loading loading-dots loading-md text-primary"></span><span class="sr-only">Chargement des fiches…</span>
+		</p>
 	{/if}
 {/if}
 

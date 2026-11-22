@@ -39,6 +39,7 @@
 	import { errorMessage } from '$lib/errors';
 	import { formAction } from '$lib/form.svelte';
 	import { prefs } from '$lib/prefs.svelte';
+	import { progressive } from '$lib/progressive.svelte';
 
 	// Libellés courts : la barre d'affichage doit tenir sur une ligne à 320 px.
 	const SORTS: { value: SortOrder; label: string }[] = [
@@ -100,6 +101,11 @@
 			validated: listView.validated,
 			order: listView.sort
 		})
+	);
+	// Filtres et affichage changés : les premières cartes tout de suite, la suite par tranches (page réactive).
+	const cards = progressive(
+		() => results,
+		() => [$state.snapshot(listView), prefs.collectionId, prefs.cardSize, prefs.cardTags, prefs.cardLinks, prefs.showHidden]
 	);
 	const hiddenCount = $derived((entries.activeItems ?? []).filter((item) => item.hidden).length);
 
@@ -427,11 +433,19 @@
 	{/if}
 
 	<!-- items-start : une carte détaillée s'allonge sans étirer ses voisines. -->
-	<ul class="grid {CARD_GRID[prefs.cardSize]}">
-		{#each results as entry (entry.id)}
-			<EntryCard {entry} onzoom={() => openZoom(entry.id)} />
-		{/each}
-	</ul>
+	{#key cards.generation}
+		<ul class="grid {CARD_GRID[prefs.cardSize]}">
+			{#each cards.items as entry (entry.id)}
+				<EntryCard {entry} onzoom={() => openZoom(entry.id)} />
+			{/each}
+		</ul>
+	{/key}
+	{#if cards.pending}
+		<!-- Rendu progressif : la suite de la liste arrive, la page n'est pas figée. -->
+		<p class="flex justify-center py-4" role="status">
+			<span class="loading loading-dots loading-md text-primary"></span><span class="sr-only">Chargement des fiches…</span>
+		</p>
+	{/if}
 {/if}
 
 {#if zoom}

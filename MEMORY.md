@@ -266,6 +266,11 @@ Laissés de côté pour le moment (2026-11-05) : scans en ligne, lecture hors li
   l'on peut aussi la préférer.
 - Index (2026-11-20) : pastille **Images** à quatre états (toutes → plusieurs → une → aucune, `IMAGE_FILTERS`,
   `listView.indexImages`), à la place de « Plusieurs images » marche / arrêt ; « Il manque : image » reste.
+- Rendu progressif des longues listes (2026-11-22, `progressive.svelte.ts`, index et « Mes fiches ») : après un
+  changement de filtre ou d'affichage, 60 lignes tout de suite puis 120 par image, liste remplacée d'un bloc (`{#key}`),
+  loader en bas tant qu'il en reste. Mesuré avec 1 500 fiches, processeur ×4 : 1,6 s figé → ~0,35 s. Premier affichage
+  complet (retour d'une fiche = même défilement) ; une mise à jour des données seules ne recommence pas. Un loader seul
+  était inutile : le navigateur ne dessine rien pendant le blocage. Virtualisation écartée (hauteurs variables, A…Z).
 - Retour vers l'index ou le classement après un verrouillage (2026-11-10) : `onLock` efface les ids de `entryNav` mais
   garde le retour (page, libellé) pour la fiche ouverte et ses voisines ; flèches par nom jusqu'au retour à la liste.
   Les remises à zéro de `onLock` tournent hors suivi (`untrack`) : lire son propre état n'y boucle plus.
