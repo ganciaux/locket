@@ -201,29 +201,33 @@ export function rowsText(text: string, numbers: number[]): string {
 	return [header, ...numbers.map((number) => lines[number - 1] ?? '')].join('\n');
 }
 
-/**
- * Modèle à remplir : en-têtes de la collection (catégories ayant des tags) et ses fiches avec leurs valeurs actuelles,
- * à reprendre dans un tableur puis à recoller.
- */
-export function importTemplate(items: ImportTarget[], tags: Tag[], groups: TagGroup[]): string {
-	const scopes = scopesOf(tags, groups).filter((scope) => scope.tags.length);
-	const rows = items.map((item) => [
-		item.name,
-		item.country ? countryName(item.country) : '',
-		item.birthYear?.toString() ?? '',
-		item.rating ? formatRating(item.rating) : '',
-		...scopes.map((scope) => scopeNames(item.tagIds, scope).join(', '))
-	]);
-	return [[...FIXED, ...scopes.map((scope) => scope.label)], ...rows].map((cells) => cells.join(';')).join('\n');
-}
-
-/** Colonnes qu'on peut vider : les champs facultatifs et les catégories ayant des tags. */
-export const clearableColumns = (tags: Tag[], groups: TagGroup[]): string[] => [
+/** Colonnes facultatives d'un tableau : les champs et les catégories ayant des tags (« Nom » est toujours là). */
+export const optionalColumns = (tags: Tag[], groups: TagGroup[]): string[] => [
 	...FIXED.filter((name) => name !== 'Nom'),
 	...scopesOf(tags, groups)
 		.filter((scope) => scope.tags.length)
 		.map((scope) => scope.label)
 ];
+
+/** Valeur actuelle d'une fiche dans une colonne, telle qu'un import la relit ; vide si elle n'en a pas. */
+function cellOf(item: ImportTarget, column: string, scopes: Scope[]): string {
+	if (column === 'Pays') return item.country ? countryName(item.country) : '';
+	if (column === 'Naissance') return item.birthYear?.toString() ?? '';
+	if (column === 'Note') return item.rating ? formatRating(item.rating) : '';
+	const scope = scopes.find((s) => s.label === column);
+	return scope ? scopeNames(item.tagIds, scope).join(', ') : '';
+}
+
+const table = (rows: string[][]): string => rows.map((cells) => cells.join(';')).join('\n');
+
+/**
+ * Modèle à remplir : « Nom » puis `columns` (par défaut toutes), une ligne par fiche avec ses valeurs actuelles,
+ * à reprendre dans un tableur puis à recoller.
+ */
+export function importTemplate(items: ImportTarget[], tags: Tag[], groups: TagGroup[], columns = optionalColumns(tags, groups)): string {
+	const scopes = scopesOf(tags, groups);
+	return table([['Nom', ...columns], ...items.map((item) => [item.name, ...columns.map((column) => cellOf(item, column, scopes))])]);
+}
 
 /**
  * Tableau qui efface `columns` dans toutes les fiches qui y ont une valeur (« - » ; case vide = gardée), à vérifier
@@ -231,18 +235,11 @@ export const clearableColumns = (tags: Tag[], groups: TagGroup[]): string[] => [
  */
 export function clearColumnsText(items: ImportTarget[], tags: Tag[], groups: TagGroup[], columns: string[]): string {
 	const scopes = scopesOf(tags, groups);
-	const hasValue = (item: ImportTarget, column: string): boolean => {
-		if (column === 'Pays') return !!item.country;
-		if (column === 'Naissance') return !!item.birthYear;
-		if (column === 'Note') return !!item.rating;
-		const scope = scopes.find((s) => s.label === column);
-		return !!scope && scopeNames(item.tagIds, scope).length > 0;
-	};
 	const rows = items.flatMap((item) => {
-		const cells = columns.map((column) => (hasValue(item, column) ? CLEAR : ''));
-		return cells.includes(CLEAR) ? [[item.name, ...cells].join(';')] : [];
+		const cells = columns.map((column) => (cellOf(item, column, scopes) ? CLEAR : ''));
+		return cells.includes(CLEAR) ? [[item.name, ...cells]] : [];
 	});
-	return rows.length ? [['Nom', ...columns].join(';'), ...rows].join('\n') : '';
+	return rows.length ? table([['Nom', ...columns], ...rows]) : '';
 }
 
 /** Valeurs acceptées par colonne de tags, pour la légende sous le tableau. */

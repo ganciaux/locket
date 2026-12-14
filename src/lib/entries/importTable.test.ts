@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { clearColumnsText, clearableColumns, importTemplate, planImport, rowsText } from './importTable';
+import { clearColumnsText, importTemplate, optionalColumns, planImport, rowsText } from './importTable';
 import type { Tag, TagGroup } from './model';
 
 const groups: TagGroup[] = [
@@ -124,6 +124,12 @@ describe('importTemplate', () => {
 		expect(result).toMatchObject({ errors: [], added: [], updated: [], unchanged: 2 });
 	});
 
+	it('seulement les colonnes choisies, dans leur ordre ; le nom seul', () => {
+		expect(importTemplate(items, tags, groups, ['Note', 'Genre'])).toBe('Nom;Note;Genre\nNaruto;;Action\nAkira;4;');
+		expect(importTemplate(items, tags, groups, [])).toBe('Nom\nNaruto\nAkira');
+		expect(plan(importTemplate(items, tags, groups, []))).toMatchObject({ errors: [], unchanged: 2 });
+	});
+
 	it('les lignes en erreur sont écartées et se retrouvent, avec l’en-tête, pour être corrigées', () => {
 		const text = '\nNom;Pays\nA;FR\nB;Atlantide;x\nC;JP\nD;XX\nE;\n';
 		const result = planImport(text, [], [], []);
@@ -134,8 +140,8 @@ describe('importTemplate', () => {
 });
 
 describe('clearColumnsText', () => {
-	it('colonnes vidables : champs facultatifs et catégories ayant des tags', () => {
-		expect(clearableColumns(tags, groups)).toEqual(['Pays', 'Naissance', 'Note', 'Genre', 'Statut', 'Autres tags']);
+	it('colonnes facultatives : champs et catégories ayant des tags', () => {
+		expect(optionalColumns(tags, groups)).toEqual(['Pays', 'Naissance', 'Note', 'Genre', 'Statut', 'Autres tags']);
 	});
 
 	it('efface les colonnes des seules fiches qui y ont une valeur, relu comme un import', () => {

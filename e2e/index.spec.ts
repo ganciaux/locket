@@ -153,14 +153,21 @@ test('import d’un tableau : modèle, aperçu, lignes en erreur laissées de c�
 	await goHome(page);
 	await openIndex(page);
 	await page.getByRole('link', { name: 'Importer' }).click();
-	const clear = page.getByRole('group', { name: 'Ou effacer des colonnes dans toutes les fiches' });
-	await expect(clear.getByRole('button', { name: 'Effacer' })).toBeDisabled();
+	const clear = page.getByRole('group', { name: 'Colonnes' });
+	// Toutes cochées par défaut ; le nom seul, sans aucune autre colonne.
+	await clear.getByRole('checkbox', { name: 'Toutes' }).uncheck();
+	await expect(clear.getByRole('button', { name: 'Effacer ces colonnes' })).toBeDisabled();
+	await clear.getByRole('button', { name: 'Partir de mes fiches' }).click();
+	await expect(table).toHaveValue(/^Nom\n(Naruto\nOne Piece|One Piece\nNaruto)$/);
+	await expect(clear.getByRole('button', { name: 'Partir de mes fiches' })).toBeDisabled();
+	await expect(page.getByText('Videz le tableau pour repartir de vos fiches.')).toBeVisible();
+	await page.getByRole('button', { name: 'Vider' }).click();
 	await clear.getByRole('checkbox', { name: 'Note' }).check();
-	await clear.getByRole('button', { name: 'Effacer' }).click();
+	await clear.getByRole('button', { name: 'Effacer ces colonnes' }).click();
 	await expect(page.getByText('Aucune fiche n\'a de valeur dans « Note ».')).toBeVisible();
 	await clear.getByRole('checkbox', { name: 'Note' }).uncheck();
 	await clear.getByRole('checkbox', { name: 'Pays' }).check();
-	await clear.getByRole('button', { name: 'Effacer' }).click();
+	await clear.getByRole('button', { name: 'Effacer ces colonnes' }).click();
 	await expect(page.getByText('Pays : Japon → —')).toHaveCount(2);
 	await page.getByRole('button', { name: 'Modifier le tableau' }).click();
 	await expect(table).toHaveValue(/^Nom;Pays\n(Naruto;-\nOne Piece;-|One Piece;-\nNaruto;-)$/);
@@ -168,13 +175,12 @@ test('import d’un tableau : modèle, aperçu, lignes en erreur laissées de c�
 	await page.getByRole('button', { name: 'Importer (2)' }).click();
 	await expect(page).toHaveURL(/\/list$/);
 
-	// « Toutes » : chaque colonne, en un seul aperçu (le pays est déjà effacé).
+	// De retour sur la page, toutes les colonnes sont cochées : un seul aperçu (le pays est déjà effacé).
 	await goHome(page);
 	await openIndex(page);
 	await page.getByRole('link', { name: 'Importer' }).click();
-	await clear.getByRole('checkbox', { name: 'Toutes' }).check();
 	await expect(clear.getByRole('checkbox', { name: 'Pays' })).toBeChecked();
-	await clear.getByRole('button', { name: 'Effacer' }).click();
+	await clear.getByRole('button', { name: 'Effacer ces colonnes' }).click();
 	await expect(page.getByText('Naissance : 1999 → — · Genre : Action → —')).toBeVisible();
 	await expect(page.getByText('Genre : Aventure → —')).toBeVisible();
 });

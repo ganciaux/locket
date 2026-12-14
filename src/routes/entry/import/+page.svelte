@@ -5,7 +5,7 @@
 	import CopyButton from '$lib/components/CopyButton.svelte';
 	import ErrorAlert from '$lib/components/ErrorAlert.svelte';
 	import Icon from '$lib/components/Icon.svelte';
-	import { CLEAR, type ImportPlan, clearColumnsText, clearableColumns, importTagColumns, importTemplate, planImport, rowsText } from '$lib/entries/importTable';
+	import { CLEAR, type ImportPlan, clearColumnsText, importTagColumns, importTemplate, optionalColumns, planImport, rowsText } from '$lib/entries/importTable';
 	import { COUNTRY_CODES, countryName } from '$lib/entries/model';
 	import { entries, importEntries, loadEntries } from '$lib/entries/store.svelte';
 	import { errorMessage } from '$lib/errors';
@@ -21,10 +21,10 @@
 	loadEntries().catch((e) => (error = errorMessage(e)));
 
 	const tagColumns = $derived(importTagColumns(entries.tags ?? [], entries.tagGroups));
-	const clearable = $derived(clearableColumns(entries.tags ?? [], entries.tagGroups));
-	/** Colonnes cochées pour être effacées dans toutes les fiches. */
-	let toClear = $state<string[]>([]);
-	const chosen = $derived(clearable.filter((column) => toClear.includes(column)));
+	const optional = $derived(optionalColumns(entries.tags ?? [], entries.tagGroups));
+	/** Colonnes cochées, pour partir de mes fiches ou les effacer ; null : toutes (la liste suit les tags chargés). */
+	let picked = $state<string[] | null>(null);
+	const chosen = $derived(picked ? optional.filter((column) => picked?.includes(column)) : optional);
 	/** Colonnes choisies déjà vides partout : rien à effacer. */
 	let clearInfo = $state('');
 	const count = $derived(plan ? plan.added.length + plan.updated.length : 0);
@@ -47,8 +47,19 @@
 		verify();
 	}
 
+	function toggle(column: string) {
+		picked = chosen.includes(column) ? chosen.filter((c) => c !== column) : [...chosen, column];
+		clearInfo = '';
+	}
+
 	function toggleAll() {
-		toClear = chosen.length === clearable.length ? [] : [...clearable];
+		picked = chosen.length === optional.length ? [] : [...optional];
+		clearInfo = '';
+	}
+
+	// Aller-retour avec un tableur : les fiches et leurs valeurs actuelles, à compléter puis recoller.
+	function fromEntries() {
+		text = importTemplate(entries.activeItems ?? [], entries.tags ?? [], entries.tagGroups, chosen);
 		clearInfo = '';
 	}
 
@@ -190,22 +201,62 @@
 				à jour, un nom inconnu la crée. Un aperçu s'affiche avant tout enregistrement.
 			</p>
 
+			<!-- Les colonnes cochées servent aux deux boutons ; ni l'un ni l'autre n'écrase un tableau en cours. -->
+			<fieldset class="flex flex-col gap-2">
+				<legend class="mb-1 text-sm font-medium">Colonnes</legend>
+				<div class="flex flex-wrap gap-x-4 gap-y-2">
+					<label class="flex items-center gap-2 text-sm">
+						<input type="checkbox" class="checkbox checkbox-sm" checked disabled />
+						Nom
+					</label>
+					<label class="flex cursor-pointer items-center gap-2 text-sm font-medium">
+						<input
+							type="checkbox"
+							class="checkbox checkbox-sm"
+							checked={chosen.length === optional.length}
+							indeterminate={chosen.length > 0 && chosen.length < optional.length}
+							onchange={toggleAll}
+						/>
+						Toutes
+					</label>
+					{#each optional as column (column)}
+						<label class="flex cursor-pointer items-center gap-2 text-sm">
+							<input type="checkbox" class="checkbox checkbox-sm" checked={chosen.includes(column)} onchange={() => toggle(column)} />
+							{column}
+						</label>
+					{/each}
+				</div>
+				<div class="flex flex-wrap gap-2">
+					<button type="button" class="btn btn-outline btn-primary btn-sm" disabled={!entries.activeItems || !!text.trim()} onclick={fromEntries}>
+						Partir de mes fiches
+					</button>
+					<button
+						type="button"
+						class="btn btn-sm"
+						disabled={!entries.active || !entries.activeItems || !chosen.length || !!text.trim()}
+						onclick={clearAll}
+					>
+						<Icon name="trash" class="size-4" /> Effacer ces colonnes
+					</button>
+				</div>
+				{#if clearInfo}
+					<p role="status" class="text-base-content/70 text-xs">{clearInfo}</p>
+				{:else if text.trim()}
+					<p class="text-base-content/60 text-xs">Videz le tableau pour repartir de vos fiches.</p>
+				{:else}
+					<p class="text-base-content/60 text-xs">
+						« Partir de mes fiches » remplit le tableau avec leurs valeurs actuelles ; « Effacer ces colonnes » prépare
+						leur effacement dans toutes les fiches. Rien n'est écrit avant l'aperçu.
+					</p>
+				{/if}
+			</fieldset>
+
 			<div class="flex flex-col gap-1">
 				<div class="flex items-center gap-2">
 					<label for="import-text" class="flex-1 text-sm font-medium">Tableau</label>
 					{#if text.trim()}
 						<CopyButton {text} label="Copier le tableau" class="btn btn-ghost btn-sm btn-square" />
 						<button type="button" class="btn btn-ghost btn-sm" onclick={() => (text = '')}>Vider</button>
-					{:else}
-						<!-- Aller-retour avec un tableur : les fiches et leurs valeurs actuelles, à compléter puis recoller. -->
-						<button
-							type="button"
-							class="btn btn-outline btn-primary btn-sm"
-							disabled={!entries.activeItems}
-							onclick={() => (text = importTemplate(entries.activeItems ?? [], entries.tags ?? [], entries.tagGroups))}
-						>
-							Partir de mes fiches
-						</button>
 					{/if}
 				</div>
 				<textarea
@@ -227,38 +278,6 @@
 				<span class="text-sm font-medium">Ou depuis un fichier (.csv, .txt)</span>
 				<input type="file" accept=".csv,.txt,.tsv,text/plain,text/csv" class="file-input file-input-sm w-full" onchange={readFile} />
 			</label>
-
-			<fieldset class="flex flex-col gap-2">
-				<legend class="mb-1 text-sm font-medium">Ou effacer des colonnes dans toutes les fiches</legend>
-				<div class="flex flex-wrap gap-x-4 gap-y-2">
-					<label class="flex cursor-pointer items-center gap-2 text-sm font-medium">
-						<input
-							type="checkbox"
-							class="checkbox checkbox-sm"
-							checked={chosen.length === clearable.length}
-							indeterminate={chosen.length > 0 && chosen.length < clearable.length}
-							onchange={toggleAll}
-						/>
-						Toutes
-					</label>
-					{#each clearable as column (column)}
-						<label class="flex cursor-pointer items-center gap-2 text-sm">
-							<input type="checkbox" class="checkbox checkbox-sm" value={column} bind:group={toClear} onchange={() => (clearInfo = '')} />
-							{column}
-						</label>
-					{/each}
-				</div>
-				<div class="flex flex-wrap items-center gap-x-3 gap-y-1">
-					<button type="button" class="btn btn-sm" disabled={!entries.active || !entries.activeItems || !chosen.length} onclick={clearAll}>
-						<Icon name="trash" class="size-4" /> Effacer
-					</button>
-					{#if clearInfo}
-						<p role="status" class="text-base-content/70 text-xs">{clearInfo}</p>
-					{:else}
-						<p class="text-base-content/60 text-xs">Rien n'est écrit avant l'aperçu des fiches concernées.</p>
-					{/if}
-				</div>
-			</fieldset>
 
 			<details class="bg-base-200 rounded-box text-sm">
 				<summary class="cursor-pointer px-3 py-2 font-medium">Colonnes et valeurs acceptées</summary>
