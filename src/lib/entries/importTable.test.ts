@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { importTemplate, planImport, rowsText } from './importTable';
+import { clearColumnText, clearableColumns, importTemplate, planImport, rowsText } from './importTable';
 import type { Tag, TagGroup } from './model';
 
 const groups: TagGroup[] = [
@@ -130,5 +130,22 @@ describe('importTemplate', () => {
 		expect(result.added.map((row) => row.name)).toEqual(['A', 'C', 'E']);
 		expect(result.failed).toEqual([4, 6]);
 		expect(rowsText(text, result.failed)).toBe('Nom;Pays\nB;Atlantide;x\nD;XX');
+	});
+});
+
+describe('clearColumnText', () => {
+	it('colonnes vidables : champs facultatifs et catégories ayant des tags', () => {
+		expect(clearableColumns(tags, groups)).toEqual(['Pays', 'Naissance', 'Note', 'Genre', 'Statut', 'Autres tags']);
+	});
+
+	it('efface la colonne des seules fiches qui y ont une valeur, relu comme un import', () => {
+		expect(clearColumnText(items, tags, groups, 'Note')).toBe('Nom;Note\nAkira;-');
+		const result = plan(clearColumnText(items, tags, groups, 'Genre'));
+		expect(result.updated).toMatchObject([{ id: 'naruto', changes: ['Genre : Action → —'], fields: { tagIds: ['t-fini'] } }]);
+	});
+
+	it('rien à effacer : texte vide', () => {
+		expect(clearColumnText(items, tags, groups, 'Naissance')).toBe('');
+		expect(clearColumnText(items, tags, groups, 'Autres tags')).toBe('');
 	});
 });

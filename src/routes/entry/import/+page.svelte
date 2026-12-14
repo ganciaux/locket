@@ -5,7 +5,7 @@
 	import CopyButton from '$lib/components/CopyButton.svelte';
 	import ErrorAlert from '$lib/components/ErrorAlert.svelte';
 	import Icon from '$lib/components/Icon.svelte';
-	import { CLEAR, type ImportPlan, importTagColumns, importTemplate, planImport, rowsText } from '$lib/entries/importTable';
+	import { CLEAR, type ImportPlan, clearColumnText, clearableColumns, importTagColumns, importTemplate, planImport, rowsText } from '$lib/entries/importTable';
 	import { COUNTRY_CODES, countryName } from '$lib/entries/model';
 	import { entries, importEntries, loadEntries } from '$lib/entries/store.svelte';
 	import { errorMessage } from '$lib/errors';
@@ -21,6 +21,10 @@
 	loadEntries().catch((e) => (error = errorMessage(e)));
 
 	const tagColumns = $derived(importTagColumns(entries.tags ?? [], entries.tagGroups));
+	const clearable = $derived(clearableColumns(entries.tags ?? [], entries.tagGroups));
+	let clearColumn = $state('Note');
+	/** Colonne choisie déjà vide partout : rien à effacer. */
+	let clearInfo = $state('');
 	const count = $derived(plan ? plan.added.length + plan.updated.length : 0);
 
 	async function readFile(event: Event) {
@@ -30,6 +34,15 @@
 
 	function verify() {
 		plan = planImport(text, entries.activeItems ?? [], entries.tags ?? [], entries.tagGroups);
+	}
+
+	// Un tableau « Nom;<colonne> » avec « - » pour chaque fiche concernée : même aperçu qu'un import avant d'écrire.
+	function clearAll() {
+		const table = clearColumnText(entries.activeItems ?? [], entries.tags ?? [], entries.tagGroups, clearColumn);
+		clearInfo = table ? '' : `Aucune fiche n'a de valeur dans « ${clearColumn} ».`;
+		if (!table) return;
+		text = table;
+		verify();
 	}
 
 	// Les lignes en erreur ne sont jamais dans le plan : les autres s'importent sans elles, puis restent à corriger.
@@ -207,6 +220,23 @@
 				<span class="text-sm font-medium">Ou depuis un fichier (.csv, .txt)</span>
 				<input type="file" accept=".csv,.txt,.tsv,text/plain,text/csv" class="file-input file-input-sm w-full" onchange={readFile} />
 			</label>
+
+			<div class="flex flex-col gap-1">
+				<label for="clear-column" class="text-sm font-medium">Ou effacer une colonne dans toutes les fiches</label>
+				<div class="join w-full">
+					<select id="clear-column" class="select select-sm join-item flex-1" bind:value={clearColumn} onchange={() => (clearInfo = '')}>
+						{#each clearable as label (label)}<option>{label}</option>{/each}
+					</select>
+					<button type="button" class="btn btn-sm join-item" disabled={!entries.active || !entries.activeItems} onclick={clearAll}>
+						<Icon name="trash" class="size-4" /> Effacer
+					</button>
+				</div>
+				{#if clearInfo}
+					<p role="status" class="text-base-content/70 text-xs">{clearInfo}</p>
+				{:else}
+					<p class="text-base-content/60 text-xs">Rien n'est écrit avant l'aperçu : il liste les fiches concernées.</p>
+				{/if}
+			</div>
 
 			<details class="bg-base-200 rounded-box text-sm">
 				<summary class="cursor-pointer px-3 py-2 font-medium">Colonnes et valeurs acceptées</summary>

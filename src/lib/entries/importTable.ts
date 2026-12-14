@@ -217,6 +217,30 @@ export function importTemplate(items: ImportTarget[], tags: Tag[], groups: TagGr
 	return [[...FIXED, ...scopes.map((scope) => scope.label)], ...rows].map((cells) => cells.join(';')).join('\n');
 }
 
+/** Colonnes qu'on peut vider : les champs facultatifs et les catégories ayant des tags. */
+export const clearableColumns = (tags: Tag[], groups: TagGroup[]): string[] => [
+	...FIXED.filter((name) => name !== 'Nom'),
+	...scopesOf(tags, groups)
+		.filter((scope) => scope.tags.length)
+		.map((scope) => scope.label)
+];
+
+/**
+ * Tableau qui efface `column` dans toutes les fiches qui y ont une valeur (« - » sur chaque ligne), à vérifier
+ * comme un autre avant d'écrire. Vide si aucune fiche n'a de valeur dans cette colonne.
+ */
+export function clearColumnText(items: ImportTarget[], tags: Tag[], groups: TagGroup[], column: string): string {
+	const scope = scopesOf(tags, groups).find((s) => s.label === column);
+	const hasValue = (item: ImportTarget): boolean => {
+		if (column === 'Pays') return !!item.country;
+		if (column === 'Naissance') return !!item.birthYear;
+		if (column === 'Note') return !!item.rating;
+		return !!scope && scopeNames(item.tagIds, scope).length > 0;
+	};
+	const rows = items.filter(hasValue).map((item) => `${item.name};${CLEAR}`);
+	return rows.length ? [`Nom;${column}`, ...rows].join('\n') : '';
+}
+
 /** Valeurs acceptées par colonne de tags, pour la légende sous le tableau. */
 export const importTagColumns = (tags: Tag[], groups: TagGroup[]): { label: string; values: string[] }[] =>
 	scopesOf(tags, groups)

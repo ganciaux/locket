@@ -148,6 +148,29 @@ test('import d’un tableau : modèle, aperçu, lignes en erreur laissées de c�
 	await expect(page.getByRole('heading', { name: 'One Piece' })).toBeVisible();
 	await expect(page.getByText('Japon')).toBeVisible();
 	await expect(page.getByText('Aventure', { exact: true })).toBeVisible();
+
+	// Effacer une colonne dans toutes les fiches : un tableau « - » généré, le même aperçu avant d'écrire.
+	await goHome(page);
+	await openIndex(page);
+	await page.getByRole('link', { name: 'Importer' }).click();
+	const column = page.getByLabel('Ou effacer une colonne dans toutes les fiches');
+	await column.selectOption('Note');
+	await page.getByRole('button', { name: 'Effacer' }).click();
+	await expect(page.getByText('Aucune fiche n\'a de valeur dans « Note ».')).toBeVisible();
+	await column.selectOption('Pays');
+	await page.getByRole('button', { name: 'Effacer' }).click();
+	await expect(page.getByText('Pays : Japon → —')).toHaveCount(2);
+	await page.getByRole('button', { name: 'Modifier le tableau' }).click();
+	await expect(table).toHaveValue('Nom;Pays\nNaruto;-\nOne Piece;-');
+	await page.getByRole('button', { name: 'Vérifier' }).click();
+	await page.getByRole('button', { name: 'Importer (2)' }).click();
+	await expect(page).toHaveURL(/\/list$/);
+	await goHome(page);
+	await openIndex(page);
+	await page.getByRole('link', { name: 'Importer' }).click();
+	await page.getByLabel('Ou effacer une colonne dans toutes les fiches').selectOption('Pays');
+	await page.getByRole('button', { name: 'Effacer' }).click();
+	await expect(page.getByText('Aucune fiche n\'a de valeur dans « Pays ».')).toBeVisible();
 });
 
 test('index : comparer une liste de noms à la collection', async ({ page }) => {
