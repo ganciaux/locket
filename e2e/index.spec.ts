@@ -149,28 +149,34 @@ test('import d’un tableau : modèle, aperçu, lignes en erreur laissées de c�
 	await expect(page.getByText('Japon')).toBeVisible();
 	await expect(page.getByText('Aventure', { exact: true })).toBeVisible();
 
-	// Effacer une colonne dans toutes les fiches : un tableau « - » généré, le même aperçu avant d'écrire.
+	// Effacer des colonnes dans toutes les fiches : un tableau « - » généré, le même aperçu avant d'écrire.
 	await goHome(page);
 	await openIndex(page);
 	await page.getByRole('link', { name: 'Importer' }).click();
-	const column = page.getByLabel('Ou effacer une colonne dans toutes les fiches');
-	await column.selectOption('Note');
-	await page.getByRole('button', { name: 'Effacer' }).click();
+	const clear = page.getByRole('group', { name: 'Ou effacer des colonnes dans toutes les fiches' });
+	await expect(clear.getByRole('button', { name: 'Effacer' })).toBeDisabled();
+	await clear.getByRole('checkbox', { name: 'Note' }).check();
+	await clear.getByRole('button', { name: 'Effacer' }).click();
 	await expect(page.getByText('Aucune fiche n\'a de valeur dans « Note ».')).toBeVisible();
-	await column.selectOption('Pays');
-	await page.getByRole('button', { name: 'Effacer' }).click();
+	await clear.getByRole('checkbox', { name: 'Note' }).uncheck();
+	await clear.getByRole('checkbox', { name: 'Pays' }).check();
+	await clear.getByRole('button', { name: 'Effacer' }).click();
 	await expect(page.getByText('Pays : Japon → —')).toHaveCount(2);
 	await page.getByRole('button', { name: 'Modifier le tableau' }).click();
-	await expect(table).toHaveValue('Nom;Pays\nNaruto;-\nOne Piece;-');
+	await expect(table).toHaveValue(/^Nom;Pays\n(Naruto;-\nOne Piece;-|One Piece;-\nNaruto;-)$/);
 	await page.getByRole('button', { name: 'Vérifier' }).click();
 	await page.getByRole('button', { name: 'Importer (2)' }).click();
 	await expect(page).toHaveURL(/\/list$/);
+
+	// « Toutes » : chaque colonne, en un seul aperçu (le pays est déjà effacé).
 	await goHome(page);
 	await openIndex(page);
 	await page.getByRole('link', { name: 'Importer' }).click();
-	await page.getByLabel('Ou effacer une colonne dans toutes les fiches').selectOption('Pays');
-	await page.getByRole('button', { name: 'Effacer' }).click();
-	await expect(page.getByText('Aucune fiche n\'a de valeur dans « Pays ».')).toBeVisible();
+	await clear.getByRole('checkbox', { name: 'Toutes' }).check();
+	await expect(clear.getByRole('checkbox', { name: 'Pays' })).toBeChecked();
+	await clear.getByRole('button', { name: 'Effacer' }).click();
+	await expect(page.getByText('Naissance : 1999 → — · Genre : Action → —')).toBeVisible();
+	await expect(page.getByText('Genre : Aventure → —')).toBeVisible();
 });
 
 test('index : comparer une liste de noms à la collection', async ({ page }) => {

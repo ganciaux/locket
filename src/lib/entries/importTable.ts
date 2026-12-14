@@ -226,19 +226,23 @@ export const clearableColumns = (tags: Tag[], groups: TagGroup[]): string[] => [
 ];
 
 /**
- * Tableau qui efface `column` dans toutes les fiches qui y ont une valeur (« - » sur chaque ligne), à vérifier
- * comme un autre avant d'écrire. Vide si aucune fiche n'a de valeur dans cette colonne.
+ * Tableau qui efface `columns` dans toutes les fiches qui y ont une valeur (« - » ; case vide = gardée), à vérifier
+ * comme un autre avant d'écrire. Vide si aucune fiche n'a de valeur dans ces colonnes.
  */
-export function clearColumnText(items: ImportTarget[], tags: Tag[], groups: TagGroup[], column: string): string {
-	const scope = scopesOf(tags, groups).find((s) => s.label === column);
-	const hasValue = (item: ImportTarget): boolean => {
+export function clearColumnsText(items: ImportTarget[], tags: Tag[], groups: TagGroup[], columns: string[]): string {
+	const scopes = scopesOf(tags, groups);
+	const hasValue = (item: ImportTarget, column: string): boolean => {
 		if (column === 'Pays') return !!item.country;
 		if (column === 'Naissance') return !!item.birthYear;
 		if (column === 'Note') return !!item.rating;
+		const scope = scopes.find((s) => s.label === column);
 		return !!scope && scopeNames(item.tagIds, scope).length > 0;
 	};
-	const rows = items.filter(hasValue).map((item) => `${item.name};${CLEAR}`);
-	return rows.length ? [`Nom;${column}`, ...rows].join('\n') : '';
+	const rows = items.flatMap((item) => {
+		const cells = columns.map((column) => (hasValue(item, column) ? CLEAR : ''));
+		return cells.includes(CLEAR) ? [[item.name, ...cells].join(';')] : [];
+	});
+	return rows.length ? [['Nom', ...columns].join(';'), ...rows].join('\n') : '';
 }
 
 /** Valeurs acceptées par colonne de tags, pour la légende sous le tableau. */
